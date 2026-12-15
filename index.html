@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f5f0">
+  <title>Form — Workout tracker</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f5f0;
+      --card: #fff;
+      --ink: #20231f;
+      --muted: #858980;
+      --line: #e9eae4;
+      --green: #cbf36a;
+      --green-dark: #516c20;
+      --soft-green: #f1f8df;
+      --radius: 18px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); }
+    button, input, select { font: inherit; }
+    button { color: inherit; }
+    .app { max-width: 1180px; margin: 0 auto; padding: 28px 36px 56px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 48px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 750; letter-spacing: -.7px; }
+    .brand-mark { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 10px; background: var(--green); font-size: 17px; }
+    .saved-note { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+    .saved-dot { width: 7px; height: 7px; border-radius: 50%; background: #8fbd3f; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 286px; gap: 30px; align-items: start; }
+    .eyebrow { margin: 0 0 9px; color: var(--muted); font-size: 11px; font-weight: 750; letter-spacing: 1.35px; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(29px, 4vw, 39px); line-height: 1.15; letter-spacing: -1.7px; }
+    .intro { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+    .heading-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 26px; }
+    .date-control { display: flex; align-items: center; gap: 9px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--card); }
+    .date-control label { color: var(--muted); font-size: 12px; }
+    .date-control input { width: 128px; padding: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font-size: 12px; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; margin-bottom: 26px; }
+    .stat-card { min-height: 102px; padding: 17px 19px; border: 1px solid var(--line); border-radius: 15px; background: var(--card); }
+    .stat-label { color: var(--muted); font-size: 12px; }
+    .stat-value { display: flex; align-items: baseline; gap: 7px; margin-top: 9px; font-size: 26px; font-weight: 700; letter-spacing: -.8px; }
+    .stat-value small { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: 0; }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; margin: 0 0 13px; }
+    .section-heading h2 { margin: 0; font-size: 16px; letter-spacing: -.3px; }
+    .section-heading .count { margin-left: 7px; color: var(--muted); font-size: 12px; font-weight: 500; }
+    .unit-picker { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+    .unit-picker select { padding: 6px 25px 6px 9px; border: 1px solid var(--line); border-radius: 8px; outline: 0; background: var(--card); color: var(--ink); }
+    .progress-card { margin-bottom: 18px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 15px; background: var(--card); }
+    .progress-copy { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 10px; font-size: 12px; }
+    .progress-copy span:last-child { color: var(--muted); }
+    .progress-track { height: 7px; overflow: hidden; border-radius: 99px; background: #eff0e9; }
+    .progress-fill { width: 0; height: 100%; border-radius: inherit; background: #b6df58; transition: width .2s ease; }
+    .exercise-list { display: grid; gap: 13px; }
+    .exercise-card { padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+    .exercise-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 16px; }
+    .exercise-title { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.35px; }
+    .exercise-subtitle { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+    .icon-button { display: inline-grid; width: 31px; height: 31px; place-items: center; border: 0; border-radius: 9px; background: transparent; color: #999d94; cursor: pointer; }
+    .icon-button:hover { background: #f4f4f0; color: #454941; }
+    .set-head, .set-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr) 34px; gap: 10px; align-items: center; }
+    .set-head { padding: 0 4px 8px; color: var(--muted); font-size: 10px; }
+    .set-row { min-height: 45px; border-top: 1px solid #f0f0ec; }
+    .set-number { color: #858980; font-size: 12px; }
+    .set-input { width: 100%; height: 33px; padding: 0 10px; border: 1px solid transparent; border-radius: 8px; outline: 0; background: #f7f7f4; color: var(--ink); font-size: 13px; }
+    .set-input:focus { border-color: #b7d978; background: #fff; }
+    .set-input::placeholder { color: #afb2aa; }
+    .set-check { display: flex; justify-content: center; }
+    .set-check input { width: 16px; height: 16px; accent-color: #83a93c; cursor: pointer; }
+    .add-set { margin-top: 8px; padding: 7px 4px; border: 0; background: transparent; color: #667d38; font-size: 12px; font-weight: 650; cursor: pointer; }
+    .add-set:hover { color: #344419; }
+    .add-exercise { display: flex; width: 100%; min-height: 53px; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; border: 1px dashed #cfd2c7; border-radius: 14px; background: transparent; color: #555b50; font-size: 13px; font-weight: 650; cursor: pointer; }
+    .add-exercise:hover { border-color: #9eb66e; background: #fafbf6; }
+    .add-exercise .plus { display: grid; width: 22px; height: 22px; place-items: center; border-radius: 7px; background: var(--green); color: #35451b; font-size: 17px; }
+    .empty-state { padding: 34px 20px; border: 1px dashed #d7d9d1; border-radius: var(--radius); text-align: center; }
+    .empty-icon { display: grid; width: 43px; height: 43px; place-items: center; margin: 0 auto 13px; border-radius: 14px; background: var(--soft-green); font-size: 20px; }
+    .empty-state h3 { margin: 0; font-size: 15px; }
+    .empty-state p { margin: 7px 0 0; color: var(--muted); font-size: 12px; }
+    .chart-section { margin-top: 30px; }
+    .chart-card { overflow: hidden; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+    .chart-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .chart-title-row h3 { margin: 0; font-size: 15px; letter-spacing: -.3px; }
+    .chart-title-row p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+    .chart-picker { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; }
+    .chart-picker select { max-width: 180px; padding: 7px 26px 7px 9px; border: 1px solid var(--line); border-radius: 8px; outline: 0; background: var(--card); color: var(--ink); font-size: 12px; }
+    .chart-wrap { margin-top: 14px; }
+    .progress-chart { display: block; width: 100%; height: auto; overflow: visible; }
+    .chart-grid { stroke: #eceee7; stroke-width: 1; }
+    .chart-axis-label { fill: #858980; font-family: inherit; font-size: 11px; }
+    .chart-line { fill: none; stroke: #83a93c; stroke-linecap: round; stroke-linejoin: round; stroke-width: 3; }
+    .chart-point { fill: #83a93c; stroke: #fff; stroke-width: 3; }
+    .chart-summary { min-height: 18px; margin: 0; color: #647d34; font-size: 12px; font-weight: 650; }
+    .chart-empty { display: grid; min-height: 180px; place-content: center; padding: 20px; color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; }
+    .sidebar { display: grid; gap: 15px; padding-top: 3px; }
+    .side-card { padding: 19px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+    .side-card h2 { margin: 0; font-size: 14px; letter-spacing: -.2px; }
+    .side-card .side-desc { margin: 6px 0 15px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .history-list { display: grid; gap: 5px; }
+    .history-item { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 8px; border: 0; border-radius: 9px; background: transparent; text-align: left; cursor: pointer; }
+    .history-item:hover { background: #f6f7f2; }
+    .history-date { font-size: 12px; font-weight: 600; }
+    .history-meta { margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .history-arrow { color: #a4a79f; font-size: 16px; }
+    .history-empty { padding: 13px 8px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .tip-card { border: 0; background: #e9f2d3; }
+    .tip-label { color: #637a35; font-size: 10px; font-weight: 750; letter-spacing: 1px; text-transform: uppercase; }
+    .tip-card p { margin: 9px 0 0; color: #424a35; font-size: 12px; line-height: 1.6; }
+    .form-overlay { position: fixed; z-index: 3; inset: 0; display: grid; place-items: center; padding: 20px; background: #20231f66; }
+    .form-overlay[hidden] { display: none; }
+    .exercise-form { width: min(100%, 390px); padding: 23px; border-radius: 18px; background: var(--card); box-shadow: 0 20px 70px #171a1433; }
+    .form-title-row { display: flex; justify-content: space-between; align-items: flex-start; }
+    .form-title-row h2 { margin: 0; font-size: 19px; letter-spacing: -.5px; }
+    .form-title-row p { margin: 6px 0 17px; color: var(--muted); font-size: 12px; }
+    .form-label { display: block; margin-bottom: 7px; font-size: 11px; font-weight: 650; }
+    .form-field { width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; outline: 0; }
+    .form-field:focus { border-color: #a6c85b; }
+    .form-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 17px; }
+    .button { min-height: 38px; padding: 0 14px; border: 0; border-radius: 10px; font-size: 12px; font-weight: 650; cursor: pointer; }
+    .button-secondary { background: #f1f2ed; }
+    .button-primary { background: var(--green); }
+    .button:hover { filter: brightness(.97); }
+    @media (max-width: 760px) {
+      .app { padding: 22px 19px 40px; }
+      .topbar { margin-bottom: 33px; }
+      .layout { grid-template-columns: 1fr; gap: 23px; }
+      .sidebar { grid-template-columns: 1fr 1fr; padding-top: 0; }
+      .heading-row { align-items: flex-start; flex-direction: column; }
+    }
+    @media (max-width: 480px) {
+      .app { padding-right: 14px; padding-left: 14px; }
+      .sidebar { grid-template-columns: 1fr; }
+      .stat-card { min-height: 91px; padding: 14px; }
+      .stat-value { font-size: 23px; }
+      .exercise-card { padding: 15px 13px; }
+      .set-head, .set-row { grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) 28px; gap: 7px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">↗</span>form</div>
+      <div class="saved-note"><span class="saved-dot"></span><span id="save-status">Saved on this device</span></div>
+    </header>
+
+    <div class="layout">
+      <main>
+        <section class="heading-row" aria-labelledby="page-title">
+          <div>
+            <p class="eyebrow">Your training, your pace</p>
+            <h1 id="page-title">Workout log</h1>
+            <p class="intro">Small steps. Stronger every session.</p>
+          </div>
+          <div class="date-control">
+            <label for="workout-date">Workout date</label>
+            <input id="workout-date" type="date" aria-label="Workout date">
+          </div>
+        </section>
+
+        <section class="stats" aria-label="Workout summary">
+          <div class="stat-card">
+            <div class="stat-label">Exercises</div>
+            <div class="stat-value"><span id="exercise-count">0</span><small>today</small></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Sets completed</div>
+            <div class="stat-value"><span id="completed-count">0</span><small id="set-total-label">of 0 sets</small></div>
+          </div>
+        </section>
+
+        <section aria-labelledby="exercises-heading">
+          <div class="section-heading">
+            <h2 id="exercises-heading">Exercises<span class="count" id="exercise-count-label">0</span></h2>
+            <label class="unit-picker" for="weight-unit">Weight
+              <select id="weight-unit" aria-label="Weight unit">
+                <option value="lb">lb</option>
+                <option value="kg">kg</option>
+              </select>
+            </label>
+          </div>
+          <div class="progress-card">
+            <div class="progress-copy"><strong>Session progress</strong><span id="progress-label">Add an exercise to get started</span></div>
+            <div class="progress-track" role="progressbar" aria-label="Sets completed" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" id="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+          </div>
+          <div class="exercise-list" id="exercise-list"></div>
+          <button type="button" class="add-exercise" id="open-exercise-form"><span class="plus" aria-hidden="true">+</span> Add an exercise</button>
+        </section>
+
+        <section class="chart-section" aria-labelledby="chart-heading">
+          <div class="section-heading">
+            <h2 id="chart-heading">Progress over time</h2>
+            <label class="chart-picker" for="chart-exercise">Exercise
+              <select id="chart-exercise" aria-label="Choose exercise to chart"></select>
+            </label>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title-row">
+              <div>
+                <h3 id="chart-exercise-title">Heaviest set</h3>
+                <p id="chart-caption">Your top logged weight by workout</p>
+              </div>
+            </div>
+            <div class="chart-wrap" id="progress-chart"></div>
+            <p class="chart-summary" id="chart-summary" aria-live="polite"></p>
+          </div>
+        </section>
+      </main>
+
+      <aside class="sidebar" aria-label="Workout information">
+        <section class="side-card">
+          <h2>Recent workouts</h2>
+          <p class="side-desc">Your last few sessions, all in one place.</p>
+          <div class="history-list" id="history-list"></div>
+        </section>
+        <section class="side-card tip-card">
+          <div class="tip-label">A little reminder</div>
+          <p>Every rep counts. Log what you do, and let consistency do the rest.</p>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <div class="form-overlay" id="form-overlay" hidden>
+    <form class="exercise-form" id="exercise-form" aria-labelledby="form-title">
+      <div class="form-title-row">
+        <div>
+          <h2 id="form-title">Add an exercise</h2>
+          <p>What are you working on today?</p>
+        </div>
+        <button type="button" class="icon-button" id="close-exercise-form" aria-label="Close">✕</button>
+      </div>
+      <label class="form-label" for="exercise-name">Exercise name</label>
+      <input class="form-field" id="exercise-name" name="exercise" type="text" maxlength="60" placeholder="e.g. Bench press" required>
+      <div class="form-actions">
+        <button type="button" class="button button-secondary" id="cancel-exercise">Cancel</button>
+        <button type="submit" class="button button-primary">Add exercise</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+      var storageKey = "form-workout-log-v1";
+      var state = { workouts: {}, unit: "lb" };
+      var selectedDate = new Date().toLocaleDateString("en-CA");
+      var list = document.getElementById("exercise-list");
+      var dateInput = document.getElementById("workout-date");
+      var unitInput = document.getElementById("weight-unit");
+      var overlay = document.getElementById("form-overlay");
+      var nameInput = document.getElementById("exercise-name");
+      var chartExerciseInput = document.getElementById("chart-exercise");
+      var selectedExerciseName = "";
+
+      function readState() {
+        try {
+          var saved = window.localStorage.getItem(storageKey);
+          if (saved) {
+            var parsed = JSON.parse(saved);
+            if (parsed && parsed.workouts && typeof parsed.workouts === "object") state.workouts = parsed.workouts;
+            if (parsed && (parsed.unit === "lb" || parsed.unit === "kg")) state.unit = parsed.unit;
+          }
+        } catch (error) {
+          document.getElementById("save-status").textContent = "Could not load saved workouts";
+        }
+      }
+
+      function saveState() {
+        try {
+          window.localStorage.setItem(storageKey, JSON.stringify(state));
+          document.getElementById("save-status").textContent = "Saved on this device";
+        } catch (error) {
+          document.getElementById("save-status").textContent = "Could not save — check browser storage";
+        }
+      }
+
+      function workoutForDate() {
+        if (!state.workouts[selectedDate]) state.workouts[selectedDate] = { exercises: [] };
+        var workout = state.workouts[selectedDate];
+        if (!Array.isArray(workout.exercises)) workout.exercises = [];
+        return workout;
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, function (character) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character];
+        });
+      }
+
+      function render() {
+        var workout = workoutForDate();
+        var completed = 0;
+        var total = 0;
+        list.innerHTML = "";
+
+        workout.exercises.forEach(function (exercise, exerciseIndex) {
+          if (!Array.isArray(exercise.sets)) exercise.sets = [];
+          var card = document.createElement("article");
+          card.className = "exercise-card";
+          var rows = exercise.sets.map(function (set, setIndex) {
+            total += 1;
+            if (set.done) {
+              completed += 1;
+            }
+            return '<div class="set-row">' +
+              '<span class="set-number">Set ' + (setIndex + 1) + '</span>' +
+              '<input class="set-input" type="number" min="0" step="any" inputmode="decimal" aria-label="Set ' + (setIndex + 1) + ' weight in ' + state.unit + '" placeholder="Weight (' + state.unit + ')" value="' + escapeHtml(set.weight == null || set.weight === "" ? "" : Number(set.weight).toFixed(2)) + '" data-exercise="' + exerciseIndex + '" data-set="' + setIndex + '" data-field="weight">' +
+              '<input class="set-input" type="number" min="0" step="1" inputmode="numeric" aria-label="Set ' + (setIndex + 1) + ' reps" placeholder="Reps" value="' + escapeHtml(set.reps == null ? "" : set.reps) + '" data-exercise="' + exerciseIndex + '" data-set="' + setIndex + '" data-field="reps">' +
+              '<label class="set-check"><input type="checkbox" aria-label="Mark set ' + (setIndex + 1) + ' complete" ' + (set.done ? "checked" : "") + ' data-exercise="' + exerciseIndex + '" data-set="' + setIndex + '" data-field="done"></label>' +
+              '</div>';
+          }).join("");
+          card.innerHTML =
+            '<div class="exercise-top"><div><h3 class="exercise-title">' + escapeHtml(exercise.name || "Exercise") + '</h3><p class="exercise-subtitle">' + exercise.sets.length + (exercise.sets.length === 1 ? " set" : " sets") + '</p></div>' +
+            '<button type="button" class="icon-button remove-exercise" data-exercise="' + exerciseIndex + '" aria-label="Remove ' + escapeHtml(exercise.name || "exercise") + '" title="Remove exercise">✕</button></div>' +
+            '<div class="set-head"><span>SET</span><span>WEIGHT (' + state.unit.toUpperCase() + ')</span><span>REPS</span><span>DONE</span></div>' +
+            rows +
+            '<button type="button" class="add-set" data-exercise="' + exerciseIndex + '">+ Add set</button>';
+          list.appendChild(card);
+        });
+
+        document.getElementById("exercise-count").textContent = workout.exercises.length;
+        document.getElementById("exercise-count-label").textContent = workout.exercises.length;
+        document.getElementById("completed-count").textContent = completed;
+        document.getElementById("set-total-label").textContent = "of " + total + (total === 1 ? " set" : " sets");
+        document.getElementById("progress-label").textContent = total ? completed + " of " + total + " sets completed" : "Add an exercise to get started";
+        document.getElementById("progress-fill").style.width = total ? (completed / total * 100) + "%" : "0%";
+        var progressBar = document.getElementById("progress-bar");
+        progressBar.setAttribute("aria-valuemax", total);
+        progressBar.setAttribute("aria-valuenow", completed);
+
+        var history = Object.keys(state.workouts).filter(function (date) {
+          var item = state.workouts[date];
+          return date !== selectedDate && item && Array.isArray(item.exercises) && item.exercises.length > 0;
+        }).sort().reverse().slice(0, 5);
+        var historyList = document.getElementById("history-list");
+        historyList.innerHTML = history.length ? history.map(function (date) {
+          var item = state.workouts[date];
+          var exerciseCount = item.exercises.length;
+          var setCount = item.exercises.reduce(function (sum, exercise) {
+            return sum + (Array.isArray(exercise.sets) ? exercise.sets.length : 0);
+          }, 0);
+          return '<button type="button" class="history-item" data-date="' + date + '"><span><span class="history-date">' + formatDate(date) + '</span><span class="history-meta">' + exerciseCount + (exerciseCount === 1 ? " exercise" : " exercises") + " · " + setCount + (setCount === 1 ? " set" : " sets") + '</span></span><span class="history-arrow" aria-hidden="true">›</span></button>';
+        }).join("") : '<div class="history-empty">Your past workouts will show up here.</div>';
+        renderProgressChart();
+        saveState();
+      }
+
+      function renderProgressChart() {
+        var namesByKey = {};
+        Object.keys(state.workouts).forEach(function (date) {
+          var exercises = state.workouts[date] && state.workouts[date].exercises;
+          if (!Array.isArray(exercises)) return;
+          exercises.forEach(function (exercise) {
+            if (typeof exercise.name !== "string" || !exercise.name.trim()) return;
+            var key = exercise.name.trim().toLocaleLowerCase();
+            if (!namesByKey[key]) namesByKey[key] = exercise.name.trim();
+          });
+        });
+
+        var options = Object.keys(namesByKey).sort(function (a, b) {
+          return namesByKey[a].localeCompare(namesByKey[b]);
+        });
+        if (selectedExerciseName && !options.some(function (key) { return namesByKey[key] === selectedExerciseName; })) {
+          selectedExerciseName = "";
+        }
+        if (!selectedExerciseName && options.length) selectedExerciseName = namesByKey[options[0]];
+        chartExerciseInput.innerHTML = options.length ? options.map(function (key) {
+          var name = namesByKey[key];
+          return '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + '</option>';
+        }).join("") : '<option value="">No exercises yet</option>';
+        chartExerciseInput.disabled = options.length === 0;
+        chartExerciseInput.value = selectedExerciseName;
+
+        var chart = document.getElementById("progress-chart");
+        var summary = document.getElementById("chart-summary");
+        var title = document.getElementById("chart-exercise-title");
+        var caption = document.getElementById("chart-caption");
+        title.textContent = selectedExerciseName || "Heaviest set";
+        caption.textContent = selectedExerciseName ? "Heaviest logged set · " + state.unit : "Your top logged weight by workout";
+        chart.innerHTML = "";
+
+        if (!selectedExerciseName) {
+          chart.innerHTML = '<div class="chart-empty">Add an exercise and log its weights to start tracking progress.</div>';
+          summary.textContent = "";
+          return;
+        }
+
+        var selectedKey = selectedExerciseName.toLocaleLowerCase();
+        var points = Object.keys(state.workouts).sort().reduce(function (result, date) {
+          var exercises = state.workouts[date] && state.workouts[date].exercises;
+          if (!Array.isArray(exercises)) return result;
+          var maxWeight = null;
+          exercises.forEach(function (exercise) {
+            if (typeof exercise.name !== "string" || exercise.name.trim().toLocaleLowerCase() !== selectedKey || !Array.isArray(exercise.sets)) return;
+            exercise.sets.forEach(function (set) {
+              if (set.weight === "" || set.weight == null || !Number.isFinite(Number(set.weight)) || Number(set.weight) < 0) return;
+              maxWeight = maxWeight === null ? Number(set.weight) : Math.max(maxWeight, Number(set.weight));
+            });
+          });
+          if (maxWeight !== null) result.push({ date: date, weight: maxWeight });
+          return result;
+        }, []);
+
+        if (!points.length) {
+          chart.innerHTML = '<div class="chart-empty">Log a weight for ' + escapeHtml(selectedExerciseName) + ' to see its progress.</div>';
+          summary.textContent = "";
+          return;
+        }
+
+        var width = 640;
+        var height = 250;
+        var left = 60;
+        var right = 624;
+        var top = 18;
+        var bottom = 194;
+        var weights = points.map(function (point) { return point.weight; });
+        var minWeight = Math.min.apply(null, weights);
+        var maxWeight = Math.max.apply(null, weights);
+        var range = maxWeight - minWeight;
+        var padding = range ? range * 0.15 : Math.max(1, maxWeight * 0.1);
+        var minY = Math.max(0, minWeight - padding);
+        var maxY = maxWeight + padding || 1;
+        var yRange = maxY - minY || 1;
+        var xPosition = function (index) {
+          return points.length === 1 ? (left + right) / 2 : left + index * (right - left) / (points.length - 1);
+        };
+        var yPosition = function (weight) {
+          return bottom - (weight - minY) / yRange * (bottom - top);
+        };
+        var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("class", "progress-chart");
+        svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+        svg.setAttribute("role", "img");
+        svg.setAttribute("aria-label", "Heaviest logged " + selectedExerciseName + " set by date, measured in " + state.unit);
+        var svgTitle = document.createElementNS("http://www.w3.org/2000/svg", "title");
+        svgTitle.textContent = selectedExerciseName + " weight progression";
+        svg.appendChild(svgTitle);
+
+        for (var tick = 0; tick <= 3; tick += 1) {
+          var value = minY + yRange * tick / 3;
+          var y = yPosition(value);
+          var grid = document.createElementNS("http://www.w3.org/2000/svg", "line");
+          grid.setAttribute("class", "chart-grid");
+          grid.setAttribute("x1", left);
+          grid.setAttribute("x2", right);
+          grid.setAttribute("y1", y);
+          grid.setAttribute("y2", y);
+          svg.appendChild(grid);
+          var label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          label.setAttribute("class", "chart-axis-label");
+          label.setAttribute("x", left - 10);
+          label.setAttribute("y", y + 4);
+          label.setAttribute("text-anchor", "end");
+          label.textContent = value.toFixed(value >= 10 ? 0 : 1);
+          svg.appendChild(label);
+        }
+
+        var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("class", "chart-line");
+        path.setAttribute("d", points.map(function (point, index) {
+          return (index ? "L " : "M ") + xPosition(index) + " " + yPosition(point.weight);
+        }).join(" "));
+        svg.appendChild(path);
+
+        var labelStep = Math.max(1, Math.ceil(points.length / 6));
+        points.forEach(function (point, index) {
+          var circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+          circle.setAttribute("class", "chart-point");
+          circle.setAttribute("cx", xPosition(index));
+          circle.setAttribute("cy", yPosition(point.weight));
+          circle.setAttribute("r", "5");
+          var pointTitle = document.createElementNS("http://www.w3.org/2000/svg", "title");
+          pointTitle.textContent = formatDate(point.date) + ": " + point.weight.toFixed(2) + " " + state.unit;
+          circle.appendChild(pointTitle);
+          svg.appendChild(circle);
+          if (index % labelStep === 0 || index === points.length - 1) {
+            var dateLabel = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            dateLabel.setAttribute("class", "chart-axis-label");
+            dateLabel.setAttribute("x", xPosition(index));
+            dateLabel.setAttribute("y", 222);
+            dateLabel.setAttribute("text-anchor", index === 0 ? "start" : index === points.length - 1 ? "end" : "middle");
+            dateLabel.textContent = chartDate(point.date);
+            svg.appendChild(dateLabel);
+          }
+        });
+        chart.appendChild(svg);
+
+        var latest = points[points.length - 1];
+        if (points.length > 1) {
+          var change = latest.weight - points[points.length - 2].weight;
+          var direction = change > 0 ? "Up " : change < 0 ? "Down " : "No change ";
+          summary.textContent = direction + Math.abs(change).toFixed(2) + " " + state.unit + " from your previous workout";
+        } else {
+          summary.textContent = "Latest: " + latest.weight.toFixed(2) + " " + state.unit + " · Log another workout to track a trend";
+        }
+      }
+
+      function chartDate(date) {
+        var parts = date.split("-");
+        return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      }
+
+      function formatDate(date) {
+        var parts = date.split("-");
+        var localDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        return localDate.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+      }
+
+      function openForm() {
+        overlay.hidden = false;
+        nameInput.value = "";
+        nameInput.focus();
+      }
+
+      function closeForm() {
+        overlay.hidden = true;
+        document.getElementById("open-exercise-form").focus();
+      }
+
+      list.addEventListener("input", function (event) {
+        var target = event.target;
+        if (!target.matches(".set-input")) return;
+        var exercise = workoutForDate().exercises[Number(target.dataset.exercise)];
+        var set = exercise && exercise.sets[Number(target.dataset.set)];
+        if (!set) return;
+        set[target.dataset.field] = target.value;
+        saveState();
+        renderProgressChart();
+      });
+
+      list.addEventListener("change", function (event) {
+        var target = event.target;
+        if (!target.matches('input[type="checkbox"][data-field="done"]')) return;
+        var exercise = workoutForDate().exercises[Number(target.dataset.exercise)];
+        if (!exercise || !exercise.sets[Number(target.dataset.set)]) return;
+        exercise.sets[Number(target.dataset.set)].done = target.checked;
+        render();
+      });
+
+      list.addEventListener("click", function (event) {
+        var target = event.target.closest("button");
+        if (!target) return;
+        var workout = workoutForDate();
+        var exerciseIndex = Number(target.dataset.exercise);
+        if (target.classList.contains("add-set")) {
+          workout.exercises[exerciseIndex].sets.push({ weight: "", reps: "", done: false });
+          render();
+        } else if (target.classList.contains("remove-exercise")) {
+          workout.exercises.splice(exerciseIndex, 1);
+          render();
+        }
+      });
+
+      document.getElementById("open-exercise-form").addEventListener("click", openForm);
+      document.getElementById("close-exercise-form").addEventListener("click", closeForm);
+      document.getElementById("cancel-exercise").addEventListener("click", closeForm);
+      overlay.addEventListener("click", function (event) {
+        if (event.target === overlay) closeForm();
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && !overlay.hidden) closeForm();
+      });
+      document.getElementById("exercise-form").addEventListener("submit", function (event) {
+        event.preventDefault();
+        var name = nameInput.value.trim();
+        if (!name) {
+          nameInput.focus();
+          return;
+        }
+        workoutForDate().exercises.push({ name: name, sets: [{ weight: "", reps: "", done: false }] });
+        render();
+        closeForm();
+      });
+
+      dateInput.value = selectedDate;
+      dateInput.addEventListener("change", function () {
+        if (!dateInput.value) return;
+        selectedDate = dateInput.value;
+        render();
+      });
+      unitInput.value = state.unit;
+      unitInput.addEventListener("change", function () {
+        var conversion = state.unit === "lb" ? 0.45359237 : 1 / 0.45359237;
+        Object.keys(state.workouts).forEach(function (date) {
+          var exercises = state.workouts[date] && state.workouts[date].exercises;
+          if (!Array.isArray(exercises)) return;
+          exercises.forEach(function (exercise) {
+            if (!Array.isArray(exercise.sets)) return;
+            exercise.sets.forEach(function (set) {
+              if (set.weight !== "" && set.weight != null && Number.isFinite(Number(set.weight))) {
+                set.weight = Math.round(Number(set.weight) * conversion * 1000000) / 1000000;
+              }
+            });
+          });
+        });
+        state.unit = unitInput.value;
+        render();
+      });
+      chartExerciseInput.addEventListener("change", function () {
+        selectedExerciseName = chartExerciseInput.value;
+        renderProgressChart();
+      });
+      document.getElementById("history-list").addEventListener("click", function (event) {
+        var button = event.target.closest("button[data-date]");
+        if (!button) return;
+        selectedDate = button.dataset.date;
+        dateInput.value = selectedDate;
+        render();
+      });
+
+      readState();
+      unitInput.value = state.unit;
+      render();
+    }());
+  </script>
+</body>
+</html>
