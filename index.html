@@ -104,6 +104,10 @@
     .history-meta { margin-top: 3px; color: var(--muted); font-size: 10px; }
     .history-arrow { color: #a4a79f; font-size: 16px; }
     .history-empty { padding: 13px 8px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .data-actions { display: grid; gap: 8px; }
+    .data-action { width: 100%; }
+    .data-status { margin: 10px 0 0; color: #647d34; font-size: 11px; line-height: 1.5; }
+    .data-status:empty { display: none; }
     .tip-card { border: 0; background: #e9f2d3; }
     .tip-label { color: #637a35; font-size: 10px; font-weight: 750; letter-spacing: 1px; text-transform: uppercase; }
     .tip-card p { margin: 9px 0 0; color: #424a35; font-size: 12px; line-height: 1.6; }
@@ -213,6 +217,16 @@
           <h2>Recent workouts</h2>
           <p class="side-desc">Your last few sessions, all in one place.</p>
           <div class="history-list" id="history-list"></div>
+        </section>
+        <section class="side-card" aria-labelledby="data-heading">
+          <h2 id="data-heading">Your data</h2>
+          <p class="side-desc">Download your workouts or restore missing dates from a backup. Existing dates are kept.</p>
+          <div class="data-actions">
+            <button type="button" class="button button-primary data-action" id="export-backup">Download backup</button>
+            <button type="button" class="button button-secondary data-action" id="choose-backup">Restore backup</button>
+            <input id="backup-file" type="file" accept=".json,application/json" hidden>
+          </div>
+          <p class="data-status" id="backup-status" role="status" aria-live="polite"></p>
         </section>
         <section class="side-card tip-card">
           <div class="tip-label">A little reminder</div>
@@ -502,6 +516,171 @@
         return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])).toLocaleDateString(undefined, { month: "short", day: "numeric" });
       }
 
+      function backupStatus(message, isError) {
+        var status = document.getElementById("backup-status");
+        status.textContent = message;
+        status.style.color = isError ? "#a33b2f" : "";
+      }
+
+      function exportBackup() {
+        var workouts = {};
+        Object.keys(state.workouts).sort().forEach(function (date) {
+          var workout = state.workouts[date];
+          if (workout && Array.isArray(workout.exercises) && workout.exercises.length) {
+            workouts[date] = workout;
+          }
+        });
+        if (!Object.keys(workouts).length) {
+          backupStatus("Log a workout before creating a backup.", true);
+          return;
+        }
+
+        try {
+          var backup = {
+            format: "form-workout-backup",
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            unit: state.unit,
+            workouts: workouts
+          };
+          var blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+          var url = window.URL.createObjectURL(blob);
+          var link = document.createElement("a");
+          link.href = url;
+          link.download = "form-workout-backup-" + new Date().toLocaleDateString("en-CA") + ".json";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.setTimeout(function () { window.URL.revokeObjectURL(url); }, 1000);
+          backupStatus("Backup downloaded with " + Object.keys(workouts).length + (Object.keys(workouts).length === 1 ? " workout date." : " workout dates."), false);
+        } catch (error) {
+          backupStatus("Could not create the backup file.", true);
+        }
+      }
+
+      function isObject(value) {
+        return value !== null && typeof value === "object" && !Array.isArray(value);
+      }
+
+      function isValidDateKey(value) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+        var parts = value.split("-");
+        var date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        return date.getFullYear() === Number(parts[0]) &&
+          date.getMonth() === Number(parts[1]) - 1 &&
+          date.getDate() === Number(parts[2]);
+      }
+
+      function isValidMeasurement(value) {
+        if (value === undefined || value === null || value === "") return true;
+        return (typeof value === "string" || typeof value === "number") &&
+          Number.isFinite(Number(value)) && Number(value) >= 0;
+      }
+
+      function validateBackup(backup) {
+        if (!isObject(backup) || backup.format !== "form-workout-backup" || backup.version !== 1) {
+          return { error: "This isn't a supported workout backup file." };
+        }
+        if ((backup.unit !== "lb" && backup.unit !== "kg") || !isObject(backup.workouts)) {
+          return { error: "The backup file is missing workout data or a valid weight unit." };
+        }
+
+        var workouts = {};
+        var dates = Object.keys(backup.workouts);
+        for (var dateIndex = 0; dateIndex < dates.length; dateIndex += 1) {
+          var date = dates[dateIndex];
+          var workout = backup.workouts[date];
+          if (!isValidDateKey(date) || !isObject(workout) || !Array.isArray(workout.exercises)) {
+            return { error: "The backup contains an invalid workout date or entry." };
+          }
+          var exercises = [];
+          for (var exerciseIndex = 0; exerciseIndex < workout.exercises.length; exerciseIndex += 1) {
+            var exercise = workout.exercises[exerciseIndex];
+            if (!isObject(exercise) || typeof exercise.name !== "string" || !exercise.name.trim() ||
+                exercise.name.trim().length > 60 || !Array.isArray(exercise.sets)) {
+              return { error: "The backup contains an invalid exercise." };
+            }
+            var sets = [];
+            for (var setIndex = 0; setIndex < exercise.sets.length; setIndex += 1) {
+              var set = exercise.sets[setIndex];
+              if (!isObject(set) || !isValidMeasurement(set.weight) || !isValidMeasurement(set.reps) ||
+                  (set.done !== undefined && typeof set.done !== "boolean")) {
+                return { error: "The backup contains an invalid set." };
+              }
+              sets.push({
+                weight: set.weight == null ? "" : String(set.weight),
+                reps: set.reps == null ? "" : String(set.reps),
+                done: set.done === true
+              });
+            }
+            exercises.push({ name: exercise.name.trim(), sets: sets });
+          }
+          workouts[date] = { exercises: exercises };
+        }
+        return { workouts: workouts, unit: backup.unit };
+      }
+
+      function restoreBackup(file) {
+        if (file.size > 5 * 1024 * 1024) {
+          backupStatus("Backup files must be smaller than 5 MB.", true);
+          document.getElementById("backup-file").value = "";
+          return;
+        }
+
+        var reader = new FileReader();
+        reader.onerror = function () {
+          backupStatus("Could not read that backup file.", true);
+          document.getElementById("backup-file").value = "";
+        };
+        reader.onload = function () {
+          var backup;
+          try {
+            backup = JSON.parse(String(reader.result));
+          } catch (error) {
+            backupStatus("That file isn't valid JSON.", true);
+            document.getElementById("backup-file").value = "";
+            return;
+          }
+
+          var validated = validateBackup(backup);
+          if (validated.error) {
+            backupStatus(validated.error, true);
+            document.getElementById("backup-file").value = "";
+            return;
+          }
+
+          var added = 0;
+          var skipped = 0;
+          var conversion = validated.unit === state.unit ? 1 :
+            validated.unit === "lb" ? 0.45359237 : 1 / 0.45359237;
+          Object.keys(validated.workouts).forEach(function (date) {
+            var existing = state.workouts[date];
+            if (existing && Array.isArray(existing.exercises) && existing.exercises.length) {
+              skipped += 1;
+              return;
+            }
+            var workout = validated.workouts[date];
+            if (conversion !== 1) {
+              workout.exercises.forEach(function (exercise) {
+                exercise.sets.forEach(function (set) {
+                  if (set.weight !== "" && Number.isFinite(Number(set.weight))) {
+                    set.weight = String(Math.round(Number(set.weight) * conversion * 1000000) / 1000000);
+                  }
+                });
+              });
+            }
+            state.workouts[date] = workout;
+            added += 1;
+          });
+          render();
+          var message = added + (added === 1 ? " workout date added." : " workout dates added.");
+          if (skipped) message += " " + skipped + (skipped === 1 ? " existing date was kept." : " existing dates were kept.");
+          backupStatus(message, false);
+          document.getElementById("backup-file").value = "";
+        };
+        reader.readAsText(file);
+      }
+
       function formatDate(date) {
         var parts = date.split("-");
         var localDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
@@ -601,6 +780,14 @@
       chartExerciseInput.addEventListener("change", function () {
         selectedExerciseName = chartExerciseInput.value;
         renderProgressChart();
+      });
+      document.getElementById("export-backup").addEventListener("click", exportBackup);
+      document.getElementById("choose-backup").addEventListener("click", function () {
+        document.getElementById("backup-file").click();
+      });
+      document.getElementById("backup-file").addEventListener("change", function (event) {
+        var file = event.target.files && event.target.files[0];
+        if (file) restoreBackup(file);
       });
       document.getElementById("history-list").addEventListener("click", function (event) {
         var button = event.target.closest("button[data-date]");
